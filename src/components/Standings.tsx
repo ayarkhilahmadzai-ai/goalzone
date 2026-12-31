@@ -3,23 +3,7 @@ import { useEffect, useState } from 'react';
 import { Trophy, RefreshCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
-type StandingRow = {
-  position: number;
-  team: string;
-  crest: string | null;
-  played: number;
-  won: number;
-  draw: number;
-  lost: number;
-  goalDifference: number;
-  points: number;
-};
-
-type LeagueTable = {
-  leagueId: string;
-  leagueName: string;
-  standings: StandingRow[];
-};
+import { isStandingsResponse, type LeagueTable } from '@/lib/apiContracts';
 
 const leagueOptions = [
   { id: 'epl', name: 'Premier League' },
@@ -48,12 +32,12 @@ export default function Standings() {
             body: {},
           });
 
-        if (functionError || !data?.success) {
+        if (functionError || !isStandingsResponse(data)) {
           throw new Error('Could not load standings');
         }
 
         if (!cancelled) {
-          setLeagues(data.leagues || []);
+          setLeagues(data.leagues);
         }
       } catch {
         if (!cancelled) {

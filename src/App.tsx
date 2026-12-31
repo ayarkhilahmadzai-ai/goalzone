@@ -9,6 +9,7 @@ import {
 
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { isMatchListResponse } from '@/lib/apiContracts';
 import {
   rowToMatch,
   type MatchRow,
@@ -588,7 +589,7 @@ function AppInner() {
       // Skydda matchlistan även om databassvaret är felaktigt.
       const dbResponseMalformed = !dbResult.error &&
         !Array.isArray(dbResult.data);
-      const dbRows: MatchRow[] = Array.isArray(dbResult.data)
+      const dbRows: MatchRow[] = !dbResult.error && Array.isArray(dbResult.data)
         ? dbResult.data
         : [];
       const manualMatches = dbRows
@@ -614,9 +615,9 @@ function AppInner() {
       // Ett lyckat HTTP-svar garanterar inte att API:t skickar
       // en lista. Undvik att krascha om svaret är felaktigt.
       const apiResponseMalformed = !footballResult.error &&
-        !Array.isArray(footballResult.data?.matches);
+        !isMatchListResponse(footballResult.data);
       const apiRows: MatchRow[] =
-        !footballResult.error && Array.isArray(footballResult.data?.matches)
+        !footballResult.error && !apiResponseMalformed
           ? footballResult.data.matches
           : [];
 
