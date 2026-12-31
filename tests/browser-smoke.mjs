@@ -96,13 +96,13 @@ try {
   // Deterministic backend simulation: verify real rendered match cards,
   // distinct fixture identities, search, and match-detail navigation.
   const fixturePage = await browser.newPage({ viewport: { width: 375, height: 760 } });
-  const row = (id, fixtureId, home, away, status = 'upcoming') => ({
+  const row = (id, fixtureId, home, away, status = 'upcoming', kickoff = new Date(Date.now() + (status === 'live' ? -30 : 60) * 60_000).toISOString()) => ({
     id, api_football_fixture_id: fixtureId, home_team: home,
     home_short: home.slice(0, 3).toUpperCase(), home_color: '#ef4444',
     away_team: away, away_short: away.slice(0, 3).toUpperCase(),
     away_color: '#38bdf8', league: 'Premier League', league_id: 'epl',
     home_score: status === 'live' ? 2 : 0, away_score: 0, status,
-    minute: status === 'live' ? 65 : null, kickoff: '2026-12-01T18:00:00Z',
+    minute: status === 'live' ? 65 : null, kickoff,
     venue: 'Test Stadium', stream_url: null, embed_url: null,
     created_at: '2026-11-22T12:00:00Z',
   });
@@ -110,6 +110,7 @@ try {
     row('api-a', 50101, 'Arsenal', 'Chelsea', 'live'),
     row('api-b', 50102, 'Liverpool', 'Everton'),
     row('api-c', 50103, 'Liverpool', 'Everton'),
+    row('api-old', 50104, 'Stale FC', 'Old FC', 'live', new Date(Date.now() - 24 * 60 * 60_000).toISOString()),
   ];
   let detailsRequested = 0;
   await fixturePage.route('**/rest/v1/matches*', route =>
@@ -155,6 +156,7 @@ try {
     .getByRole('button', { name: 'Live' }).click();
   const arsenalCard = fixturePage.getByRole('button', { name: /Arsenal mot Chelsea, Premier League, LIVE/ });
   await arsenalCard.first().waitFor();
+  assert.equal(await fixturePage.getByRole('button', { name: /Stale FC mot Old FC/ }).count(), 0, 'Old live flag must not appear in the live list or ticker');
   await arsenalCard.first().click();
   await fixturePage.getByRole('navigation', { name: 'Matchdetaljer' }).waitFor();
   await fixturePage.getByText('Test Scorer').first().waitFor({ timeout: 15000 });

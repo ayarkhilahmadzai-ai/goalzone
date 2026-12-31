@@ -2,14 +2,17 @@ import { Clock, Radio, Lock, Play } from 'lucide-react';
 import type { Match } from '@/types';
 import { formatKickoff } from '@/data';
 import TeamCrest from './TeamCrest';
+import { displayStatus, type DisplayStatus } from '@/lib/matchFreshness';
 
 interface MatchCardProps {
   match: Match;
+  currentTime: number;
   onClick: () => void;
 }
 
-function StatusBadge({ match }: { match: Match }) {
-  if (match.status === 'live') {
+function StatusBadge({ match, status }: { match: Match; status: DisplayStatus }) {
+  if (status === 'unconfirmed') return <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300">Status unconfirmed</span>;
+  if (status === 'live') {
     return (
       <div className="flex items-center gap-1.5 rounded-full bg-pitch-500/15 px-2.5 py-1 text-xs font-bold text-pitch-400 ring-1 ring-pitch-500/30">
         <span className="h-1.5 w-1.5 animate-pulse-live rounded-full bg-pitch-400 motion-reduce:animate-none" />
@@ -17,7 +20,7 @@ function StatusBadge({ match }: { match: Match }) {
       </div>
     );
   }
-  if (match.status === 'finished') {
+  if (status === 'finished') {
     return (
       <div className="rounded-full bg-ink-700/60 px-2.5 py-1 text-xs font-semibold text-ink-300">
         Full Time
@@ -32,16 +35,17 @@ function StatusBadge({ match }: { match: Match }) {
   );
 }
 
-export default function MatchCard({ match, onClick }: MatchCardProps) {
-  const showScore = match.status === 'live' || match.status === 'finished';
-  const isLive = match.status === 'live';
-  const canWatch = match.streamAuthorized && (match.status === 'live' || match.status === 'upcoming');
+export default function MatchCard({ match, currentTime, onClick }: MatchCardProps) {
+  const status = displayStatus(match, currentTime);
+  const showScore = status === 'live' || status === 'finished';
+  const isLive = status === 'live';
+  const canWatch = match.streamAuthorized && (status === 'live' || status === 'upcoming');
 
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`${match.home.name} mot ${match.away.name}, ${match.league}, ${match.status === 'live' ? 'LIVE' : match.status === 'finished' ? 'avslutad' : 'kommande'}`}
+      aria-label={`${match.home.name} mot ${match.away.name}, ${match.league}, ${status === 'live' ? 'LIVE' : status === 'finished' ? 'avslutad' : status === 'upcoming' ? 'kommande' : 'obekräftad status'}`}
       className="group card relative flex min-h-48 w-full flex-col overflow-hidden p-4 text-left transition-colors duration-200 motion-reduce:transition-none active:border-pitch-500/50 active:bg-white/5 hover:border-pitch-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pitch-400 sm:min-h-52 sm:p-5"
     >
       <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-pitch-500/0 blur-3xl transition-all duration-500 motion-reduce:transition-none group-hover:bg-pitch-500/10" />
@@ -50,7 +54,7 @@ export default function MatchCard({ match, onClick }: MatchCardProps) {
         <span className="min-w-0 break-words text-xs font-medium uppercase tracking-wider text-ink-400">
           {match.league}
         </span>
-        <StatusBadge match={match} />
+        <StatusBadge match={match} status={status} />
       </div>
 
       <div className="relative mt-4 flex-1 space-y-4 sm:mt-5">

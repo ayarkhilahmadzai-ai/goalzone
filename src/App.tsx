@@ -10,6 +10,7 @@ import {
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { isMatchListResponse } from '@/lib/apiContracts';
+import { displayStatus } from '@/lib/matchFreshness';
 import {
   rowToMatch,
   type MatchRow,
@@ -508,6 +509,8 @@ function AppInner() {
   const [loading, setLoading] =
     useState(true);
 
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+
   const [lastSuccessfulFetch, setLastSuccessfulFetch] =
     useState<number | null>(null);
 
@@ -887,6 +890,7 @@ function AppInner() {
       if (
         document.visibilityState === 'visible'
       ) {
+        setCurrentTime(Date.now());
         void loadMatches();
       }
     }, 30_000);
@@ -895,6 +899,7 @@ function AppInner() {
       if (
         document.visibilityState === 'visible'
       ) {
+        setCurrentTime(Date.now());
         void loadMatches();
       }
     };
@@ -926,6 +931,7 @@ function AppInner() {
 
   const selectedFixtureId =
     selectedMatch?.apiFootballFixtureId;
+  const selectedIsLive = selectedMatch != null && displayStatus(selectedMatch, currentTime) === 'live';
 
   // Håll senaste valda matchen tillgänglig.
   selectedMatchRef.current = selectedMatch;
@@ -947,8 +953,7 @@ function AppInner() {
 
     const matchId = selectedMatchId;
     const fixtureId = selectedFixtureId;
-    const isLive =
-      selectedMatch?.status === 'live';
+    const isLive = selectedIsLive;
 
     // För icke-LIVE-matcher: ett begränsat återförsök efter fel.
     // LIVE-matcher använder redan sitt minutintervall.
@@ -1145,14 +1150,15 @@ function AppInner() {
     selectedMatchId,
     selectedFixtureId,
     selectedMatch?.status,
+    selectedIsLive,
   ]);
 
   const liveMatches = useMemo(
     () =>
       matches.filter(
-        (m) => m.status === 'live'
+        (m) => displayStatus(m, currentTime) === 'live'
       ),
-    [matches]
+    [matches, currentTime]
   );
 
   const handleNavigate = (section: 'home' | 'fixtures' | 'live') => {
@@ -1180,6 +1186,7 @@ function AppInner() {
           <MatchPage
             detailsError={detailsErrorId === selectedMatch.id}
             match={selectedMatch}
+            currentTime={currentTime}
             onBack={() =>
               setSelectedMatchId(null)
             }
@@ -1243,6 +1250,7 @@ function AppInner() {
           loading={loading}
           loadError={loadError}
           lastSuccessfulFetch={lastSuccessfulFetch}
+          currentTime={currentTime}
           onRetry={loadMatches}
         />
       </main>

@@ -46,7 +46,7 @@ export default function Footer() {
         <div className="flex flex-col items-center justify-between gap-3 text-xs text-ink-500 sm:flex-row">
           <p>© 2026 GoalZone. All rights reserved.</p>
           <p className="text-ink-400">
-            Showing sample data — connect a live football data provider to go live.
+            Match data is provided by external sources and may be delayed.
           </p>
         </div>
       </div>

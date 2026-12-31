@@ -32,3 +32,28 @@ Granskad bas: `29271c455d5f63b78fbbf6d29d401cc144775a3e` på `main`.
 - [ ] Kontrollera manuellt mobil och desktop, laddning, felhantering, favoriter och matchdetaljer.
 - [ ] Kontrollera datakällornas rättigheter, kvoter, driftsövervakning och återställningsplan.
 - [ ] Inhämta uttryckligt godkännande innan merge eller publicering.
+
+## Uppföljning 2026-12-31
+
+- Den publicerade startsidan gick att öppna, men kommande matcher visade
+  "Could not refresh matches" och listan var tom i granskningswebbläsaren.
+  Konsolen rapporterade fel från både databasanropet och Edge Function.
+  Backendorsaken kan inte fastställas från klienten; miljön kan också påverka åtkomsten.
+- PR #4 stoppades av produktionsauditen för ws 8.23.0. Låsfilen har nu
+  ws 8.23.4 och lokal produktionsaudit har rapporterat 0 sårbarheter.
+  En fullständig audit av utvecklingsberoenden är fortfarande inte grön;
+  en bred automatisk uppdatering gjordes inte till del av denna PR.
+- Statusgräns i frontend: en LIVE-flagga med avspark äldre än sex timmar,
+  en orimligt framtida LIVE-avspark eller en redan passerad "upcoming"
+  visas inte som aktuell LIVE/kommande. Resultat och databasstatus skrivs
+  inte om. Långvarigt avbrutna matcher kan behöva särskild status från källan.
+- Mobil och desktop skiljer nu på tomt API-svar och utebliven hämtning.
+  Footer påstår inte längre att riktig data är exempeldata.
+- Backendtest kontrollerar även standings och scorers; en angiven fixture
+  måste hittas. Endast publik nyckel accepteras. Inga produktionsanrop körda.
+- Manuell SQL-kandidat i security/ har verifierats med syntetiska roller i
+  en isolerad PostgreSQL-simulering. Den ingår inte i automatisk deployment,
+  och frontendens admin-gate ändras inte före samordnad backendmigrering.
+- 34 enhetstester godkända lokalt, TypeScript och produktionsbygge godkända,
+  lint utan fel (två sedan tidigare befintliga varningar). Lokalt webbläsartest
+  kunde inte starta då Chromium-binären saknades; GitHub Actions får köra det.
