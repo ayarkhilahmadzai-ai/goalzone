@@ -57,3 +57,14 @@ Granskad bas: `29271c455d5f63b78fbbf6d29d401cc144775a3e` på `main`.
 - 34 enhetstester godkända lokalt, TypeScript och produktionsbygge godkända,
   lint utan fel (två sedan tidigare befintliga varningar). Lokalt webbläsartest
   kunde inte starta då Chromium-binären saknades; GitHub Actions får köra det.
+
+## Verifiering efter godkänd Supabase-återaktivering
+
+- Projektet når `ACTIVE_HEALTHY` på befintlig gratisplan. Samtliga fyra public-tabeller har RLS aktiverat. Den manuella matchtabellen saknar rader; externa matcher kommer från fotbollsfunktionen och behöver inte skrivas till matchtabellen.
+- Publicerad webbplats: kommande matchlistan laddade 86 poster, Premier League-filtret visade 20, ligatabellen och skytteligan renderade data. Live-vyn visade ingen pågående match. Detta bekräftar hämtning och rendering, inte oberoende riktighet hos leverantörens matchkalender.
+- Den tillgängliga loggkontrollen för Edge/Function-loggar visade 0 poster med ERROR-nivå vid kontrollen. Det är ingen garanti för framtida driftsäkerhet.
+- Den gamla SQL-filen speglar inte fullt ut det verkliga projektet: nuvarande matchpolicyer begränsar skrivningar till ett specifikt administratörskonto. Befintlig allowlist-kandidat är därför en framtida förbättring, inte ett akut krav för att öppna matchflödet. Granska aktuell behörighetsmodell innan migrering. Ingen riktig användaridentifierare ska sparas i Git.
+- Supabase Advisors: inga kritiska fynd rapporterades; varningar för funktionsbehörighet, läckta lösenord och RLS-prestanda återstår. Cachetabellernas RLS utan policy kan vara avsiktlig åtkomst via serverrollen. Rensa inte index baserat på låg användning omedelbart efter paus.
+- Föreslagna nästa steg i separat testprojekt: testa minsta nödvändiga funktionsbehörigheter, optimera RLS-uttryck och kontrollera att admin-CRUD, läsning och event triggers fortfarande fungerar. Kontrollera tillgänglighet för läckta lösenordsskydd på nuvarande plan; gör ingen automatisk uppgradering.
+- Matchdetaljer har inte anropats i produktion: den driftsatta detaljfunktionen kan skriva cache/kvotdata och faller utanför den godkända read-only-kontrollen. Ingen produktionsmigrering, ompublicering, abonnemangsändring eller merge genomförd.
+- Gratisprojekt kan pausas igen vid låg aktivitet. Bevaka projektets status och Supabase varningsmeddelanden; [officiell dokumentation om paus och återställning](https://supabase.com/docs/guides/platform/free-project-pausing). 
