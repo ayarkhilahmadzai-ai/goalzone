@@ -16,9 +16,11 @@ import {
 import type { Match, MatchEvent } from '@/types';
 import { formatKickoff } from '@/data';
 import TeamCrest from '@/components/TeamCrest';
+import { displayStatus, type DisplayStatus } from '@/lib/matchFreshness';
 
 interface MatchPageProps {
   match: Match;
+  currentTime: number;
   detailsError?: boolean;
   onBack: () => void;
 }
@@ -102,8 +104,9 @@ function LiveMatchClock({ match }: { match: Match }) {
   );
 }
 
-function StatusBadge({ match }: { match: Match }) {
-  if (match.status === 'live') {
+function StatusBadge({ match, status }: { match: Match; status: DisplayStatus }) {
+  if (status === 'unconfirmed') return <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">Status obekräftad</span>;
+  if (status === 'live') {
     return (
       <div aria-label={typeof match.minute === 'number' && Number.isFinite(match.minute) && match.minute >= 0 ? undefined : 'Matchen pågår, giltig matchminut saknas'} className="flex items-center gap-1.5 rounded-full bg-pitch-500/15 px-3 py-1 text-xs font-bold text-pitch-400 ring-1 ring-pitch-500/30">
         <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse-live rounded-full bg-pitch-400 motion-reduce:animate-none" />
@@ -117,7 +120,7 @@ function StatusBadge({ match }: { match: Match }) {
     );
   }
 
-  if (match.status === 'finished') {
+  if (status === 'finished') {
     return (
       <div className="rounded-full bg-ink-700/60 px-3 py-1 text-xs font-semibold text-ink-300">
         Slut
@@ -160,12 +163,12 @@ function eventLabel(e: MatchEvent) {
 
 export default function MatchPage({
   match,
+  currentTime,
   detailsError = false,
   onBack,
 }: MatchPageProps) {
-  const showScore =
-    match.status === 'live' ||
-    match.status === 'finished';
+  const status = displayStatus(match, currentTime);
+  const showScore = status === 'live' || status === 'finished';
 
   // Filtrera felaktiga minuter och behåll källans ordning vid samma minut.
   const sortedEvents = match.events
@@ -178,26 +181,7 @@ export default function MatchPage({
     Boolean(match.streamUrl);
 
   const hasEmbed = Boolean(match.embedUrl);
-  const isLive = match.status === 'live';
-  const [currentTime, setCurrentTime] = useState(() => Date.now());
-
-  useEffect(() => {
-    // Räkna om direkt när besökaren öppnar en annan match.
-    setCurrentTime(Date.now());
-    if (!isLive) return;
-
-    const updateTime = () => {
-      if (document.visibilityState === 'visible') {
-        setCurrentTime(Date.now());
-      }
-    };
-    const timer = window.setInterval(updateTime, 30_000);
-    document.addEventListener('visibilitychange', updateTime);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', updateTime);
-    };
-  }, [match.id, isLive]);
+  const isLive = status === 'live';
 
   const detailsFetchedAt = match.details?.fetchedAt;
   const detailsStale = isLive && detailsFetchedAt != null &&
@@ -223,7 +207,8 @@ export default function MatchPage({
               {match.league}
             </span>
 
-            <StatusBadge match={match} />
+            <StatusBadge match={match} status={status} />
+            {status === 'unconfirmed' && <p role="status" className="text-xs text-amber-300">Matchens aktuella status har inte bekräftats av datakällan.</p>}
           </div>
 
           {detailsError && (
@@ -368,7 +353,7 @@ export default function MatchPage({
                     </div>
                   </>
                 ) : hasStream &&
-                  match.status === 'upcoming' ? (
+                  status === 'upcoming' ? (
                   <>
                     <div className="flex h-16 w-16 items-center justify-center rounded-full bg-ink-700/60 ring-2 ring-white/10">
                       <Calendar className="h-7 w-7 text-ink-300" />
@@ -399,7 +384,7 @@ export default function MatchPage({
                       </p>
 
                       <p className="mt-1 text-sm text-ink-400">
-                        {match.status === 'finished'
+                        {status === 'finished'
                           ? 'Matchen är avslutad. Höjdpunkter visas här om de blir tillgängliga.'
                           : 'Ingen officiell gratissändning har lagts till för matchen.'}
                       </p>
@@ -425,7 +410,7 @@ export default function MatchPage({
         <h2 id="lineups-title" className="mb-5 font-display text-lg font-bold">Laguppställningar</h2>
         {!match.details?.lineups.home.length && !match.details?.lineups.away.length ? (
           <p className="text-sm text-ink-400" role="status">
-            {match.status === 'upcoming'
+            {status === 'upcoming'
               ? 'Laguppställningar har ännu inte publicerats för matchen.'
               : detailsError
                 ? 'Laguppställningarna kunde inte uppdateras just nu. Försök igen senare.'
@@ -486,7 +471,7 @@ export default function MatchPage({
           stat.home >= 0 && stat.away >= 0
         ) ? (
           <p className="text-sm text-ink-400" role="status">
-            {match.status === 'upcoming'
+            {status === 'upcoming'
               ? 'Statistik finns normalt först efter avspark, om datakällan erbjuder den.'
               : detailsError
                 ? 'Statistiken kunde inte uppdateras just nu. Försök igen senare.'
@@ -537,7 +522,7 @@ export default function MatchPage({
 
         {sortedEvents.length === 0 ? (
           <p className="text-sm text-ink-500" role="status">
-            {match.status === 'upcoming'
+            {status === 'upcoming'
               ? 'Inga händelser ännu – matchen har inte börjat.'
               : detailsError
                 ? 'Matchhändelserna kunde inte uppdateras just nu. Försök igen senare.'

@@ -3,22 +3,7 @@ import { useEffect, useState } from 'react';
 import { Trophy, RefreshCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
-type Scorer = {
-  position: number;
-  player: string;
-  team: string;
-  crest: string | null;
-  goals: number;
-  assists: number;
-  penalties: number;
-  playedMatches: number;
-};
-
-type ScorerLeague = {
-  leagueId: string;
-  leagueName: string;
-  scorers: Scorer[];
-};
+import { isScorersResponse, type ScorerLeague } from '@/lib/apiContracts';
 
 const leagueOptions = [
   { id: 'epl', name: 'Premier League' },
@@ -47,12 +32,12 @@ export default function TopScorers() {
             body: {},
           });
 
-        if (functionError || !data?.success) {
+        if (functionError || !isScorersResponse(data)) {
           throw new Error('Could not load scorers');
         }
 
         if (!cancelled) {
-          setLeagues(data.leagues || []);
+          setLeagues(data.leagues);
         }
       } catch {
         if (!cancelled) {
@@ -180,7 +165,7 @@ export default function TopScorers() {
                   </td>
 
                   <td className="px-3 py-3 text-center">
-                    {scorer.assists}
+                    {scorer.assists ?? '–'}
                   </td>
 
                   <td className="px-3 py-3 text-center font-bold text-pitch-400">

@@ -17,6 +17,7 @@ import LeagueFilter from '@/components/LeagueFilter';
 import MatchCard from '@/components/MatchCard';
 import Standings from '@/components/Standings';
 import TopScorers from '@/components/TopScorers';
+import { displayStatus } from '@/lib/matchFreshness';
 
 interface HomeProps {
   navigationRequest?: { section: 'home' | 'fixtures' | 'live'; serial: number };
@@ -28,6 +29,7 @@ interface HomeProps {
   loading: boolean;
   loadError: boolean;
   lastSuccessfulFetch: number | null;
+  currentTime: number;
   onRetry: () => void;
 }
 
@@ -57,6 +59,7 @@ export default function Home({
   loading,
   loadError,
   lastSuccessfulFetch,
+  currentTime,
   onRetry,
 }: HomeProps) {
   const [activeSection, setActiveSection] = useState<Section>('home');
@@ -67,12 +70,6 @@ export default function Home({
     setVisibleMatchCount(5);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [navigationRequest]);
-  const [currentTime, setCurrentTime] = useState(() => Date.now());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setCurrentTime(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const staleLiveData = lastSuccessfulFetch !== null &&
     currentTime - lastSuccessfulFetch > 2 * 60 * 1000;
@@ -126,7 +123,7 @@ export default function Home({
   // Sortera LIVE efter avsparkstid och stabilt ID, inte API-svarets ordning.
   // Ändrade mål, minuter eller status flyttar inte korten inom LIVE-listan.
   const liveMatches = leagueMatches
-    .filter((match) => match.status === 'live')
+    .filter((match) => displayStatus(match, currentTime) === 'live')
     .sort((a, b) => {
       const aTime = Date.parse(a.kickoff);
       const bTime = Date.parse(b.kickoff);
@@ -136,10 +133,10 @@ export default function Home({
       return timeDifference || a.id.localeCompare(b.id);
     });
   const upcomingMatches = leagueMatches
-    .filter((match) => match.status === 'upcoming' && Number.isFinite(Date.parse(match.kickoff)) && Date.parse(match.kickoff) > currentTime)
+    .filter((match) => displayStatus(match, currentTime) === 'upcoming')
     .sort((a, b) => new Date(a.kickoff).getTime() - new Date(b.kickoff).getTime());
   const todayMatches = leagueMatches.filter(m => new Date(m.kickoff).toDateString() === new Date(currentTime).toDateString());
-  const mobileMatches = [...liveMatches, ...todayMatches.filter(m => m.status !== 'live')].slice(0, 4);
+  const mobileMatches = [...liveMatches, ...todayMatches.filter(m => displayStatus(m, currentTime) !== 'live')].slice(0, 4);
   const favoriteMatches = leagueMatches.filter(
     (match) => favorites.includes(match.home.name) || favorites.includes(match.away.name)
   );
@@ -162,6 +159,7 @@ export default function Home({
             <MatchCard
               key={match.id}
               match={match}
+              currentTime={currentTime}
               onClick={() => onSelectMatch(match.id)}
             />
           ))}
@@ -230,11 +228,11 @@ export default function Home({
             <button type="button" onClick={() => openSection('fixtures')} className="min-h-11 rounded-xl border border-pitch-500/30 bg-pitch-500/10 text-sm font-bold text-pitch-400">Matcher</button>
             <button type="button" onClick={() => openSection('favorites')} className="min-h-11 rounded-xl border border-white/10 bg-ink-800 text-sm font-bold">Favoriter</button>
           </div>
-          {loadError && <p role="alert" className="text-xs text-amber-400">Matchdata kan vara fördröjd.</p>}
+          {loadError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-amber-400"><span>{matches.length ? 'Matchdata kan vara fördröjd.' : 'Matchdata kunde inte hämtas.'}</span><button type="button" onClick={onRetry} className="min-h-11 rounded-lg border border-amber-500/30 px-3">Försök igen</button></div>}
           {lastSuccessfulFetch !== null && <p className="text-xs text-ink-400">Senast uppdaterad: {new Date(lastSuccessfulFetch).toLocaleTimeString('sv-SE', {hour:'2-digit',minute:'2-digit'})}{staleLiveData ? ' · Kan vara inaktuell' : ''}</p>}
           {loading ? <p className="card p-5 text-sm text-ink-400">Hämtar matcher…</p> : (
             <div className="space-y-3">
-              {mobileMatches.length ? mobileMatches.map(match => <MatchCard key={match.id} match={match} onClick={() => onSelectMatch(match.id)} />) : <p className="card p-5 text-sm text-ink-400">Inga matcher idag. Se kommande matcher.</p>}
+              {mobileMatches.length ? mobileMatches.map(match => <MatchCard key={match.id} match={match} currentTime={currentTime} onClick={() => onSelectMatch(match.id)} />) : <p className="card p-5 text-sm text-ink-400">{loadError ? 'Kan inte bekräfta dagens matcher just nu.' : 'Inga matcher idag. Se kommande matcher.'}</p>}
               <button type="button" onClick={() => openSection('fixtures')} className="min-h-11 w-full rounded-xl border border-pitch-500/30 bg-pitch-500/10 text-sm font-bold text-pitch-400">Visa alla matcher →</button>
             </div>
           )}
@@ -248,6 +246,7 @@ export default function Home({
 
         {activeSection === 'home' ? (
           <section aria-label="Explore GoalZone" className="hidden sm:block">
+            {loadError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/30 p-4 text-amber-300">Matchdata kunde inte uppdateras.<button type="button" onClick={onRetry} className="min-h-11 rounded-lg border border-amber-500/30 px-3">Försök igen</button></div>}
             <h2 className="mb-5 font-display text-2xl font-bold">Explore GoalZone</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
               {navigation.map(({ id, title, description, icon: Icon }) => (
@@ -319,12 +318,12 @@ export default function Home({
 
                     {activeSection === 'live' && renderMatches(
                       liveMatches,
-                      'No live matches right now. Check back when games kick off.'
+                      loadError ? 'Cannot confirm live matches right now.' : 'No live matches right now. Check back when games kick off.'
                     )}
 
                     {activeSection === 'fixtures' && renderMatches(
                       upcomingMatches,
-                      'No upcoming fixtures available for this league right now.'
+                      loadError ? 'Cannot confirm upcoming fixtures right now.' : 'No upcoming fixtures available for this league right now.'
                     )}
 
                     {activeSection === 'favorites' && (
